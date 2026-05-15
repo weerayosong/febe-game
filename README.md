@@ -1,16 +1,101 @@
-# React + Vite
+# https://febe-game.vercel.app/
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+# Mini #7 | FE + ~~BE~~ (ภารกิจลับฝ่ารังมรณะ)
 
-Currently, two official plugins are available:
+"ในเบื้องต้น โปรเจกต์นี้ถูกวางแผนไว้ให้เป็น Full-Stack Application โดยตั้งใจจะพัฒนาระบบ Authentication และ Database ควบคู่กันไป เพื่อบันทึกข้อมูลและสถานะของผู้เล่น (Stats, Inventory และ Progression) อย่างไรก็ตาม เนื่องจากผมกำลังเข้าสู่ช่วงเฟสสุดท้ายของ Software Developer Bootcamp จึงจำเป็นต้องจัดลำดับความสำคัญของเวลาและทรัพยากรที่มีจำกัด
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+ผมจึงตัดสินใจใช้เวลาลงไปกับการเรียนรู้มากขึ้น เพื่อทุ่มเทเวลาให้กับการศึกษาเชิงลึกด้านการออกแบบระบบ (System Design) และสถาปัตยกรรมซอฟต์แวร์ (Software Architecture) ผมตระหนักดีว่าในสภาพแวดล้อมการทำงานจริง การออกแบบโครงสร้างให้ง่ายต่อการบำรุงรักษา (Maintainability) และรองรับการขยายตัวได้ในอนาคต (Scalability) เป็นรากฐานที่สำคัญอย่างยิ่ง ผมจึงอยากใช้เวลาในช่วงนี้เพื่อทำความเข้าใจและเตรียมความพร้อมสำหรับมาตรฐานการทำงานในระดับ Production ให้ดีที่สุดครับ"
 
-## React Compiler
+### แต่จะให้ทิ้งไอเดีย คอนเซปท์ และเกมลอจิค ที่คิดไว้ มันก็น่าเสียดายครับ สุดท้ายเลยดันออกมาเป็นโปรเจคต์ เกม RPG สั้น ๆ ด่วน ๆ แบบ 13 ด่าน 6 ฉากจบ พัฒนาด้วย Vite + React (JS)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 1: Game Features & Mechanics (ระบบและฟีเจอร์ของเกม)
 
-## Expanding the ESLint configuration
+เกมนี้เป็นแนว **Text-Based RPG Survival** ที่เน้นการบริหารทรัพยากรและการตัดสินใจ
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+**1. Core Gameplay Loop (วงจรการเล่นหลัก)**
+ผู้เล่นต้องเอาชีวิตรอดผ่าน 13 เซกเตอร์ โดยแบ่งย่อยเป็น 3 เฟส:
+
+- **เฟส 1 (Explore):** สุ่มเหตุการณ์ (Random Events) ที่ส่งผลบวก/ลบต่อ HP และ O₂ ทันที
+- **เฟส 2 (Combat):** เผชิญหน้ากับศัตรูที่ถูกกำหนดลำดับความเก่งกาจไว้แล้ว (12 ตัว)
+- **เฟส 3 (Rest/Quest):** จุดพักเตรียมตัว สุ่มรับ Perk หรือเผชิญหน้ากับเควสต์เนื้อเรื่อง (เฉพาะเซกเตอร์เลขคู่)
+
+**2. Resource Management (ระบบบริหารทรัพยากร)**
+
+- **HP (พลังชีวิต):** หากหมดจะเข้าสู่สถานะตาย (Limbo หรือ Game Over)
+- **O₂ (ออกซิเจน):** ทรัพยากรสำคัญที่ใช้สำหรับเดินเกม (เสียเทิร์นละ 2-3 หน่วย), ใช้หนีการต่อสู้, และใช้ในการฮีลเลือดตัวเอง
+
+**3. Combat System (ระบบต่อสู้แบบ Turn-based)**
+
+- **โจมตี (Attack):** คำนวณดาเมจแบบสุ่มโดยอิงจาก `ATK + (LUCK*2) - DEF ของศัตรู` มีระบบ **Critical Hit** (ดาเมจ x2)
+- **ปฐมพยาบาล (Heal):** แลก 10 O₂ เพื่อฟื้นฟู 40 HP (Trade-off mechanic)
+- **กรองอากาศ (Breathe):** ยอมโดนโจมตีฟรี 1 เทิร์นเพื่อฟื้นฟู 25 O₂
+- **หลบหนี (Flee):** ใช้ 3 O₂ สุ่มโอกาสหนีรอดด้วย >> `70 + (LUCK*2) - ATK ของศัตรู`
+
+**4. Progression & Perks (ระบบอัปเกรด)**
+
+[ยังไม่ว่างปรับสมดุล]
+
+- หลังจบการต่อสู้ ผู้เล่นจะเข้าสู่ห้องอาวุธ ระบบจะ **สุ่มไอเทม 4 ชิ้นจาก 12 ชิ้น** มาให้เลือก
+- ไอเทมแต่ละชิ้นมี Effect ต่างกัน เช่น เพิ่ม/ลด Max HP, Max O₂, ATK, DEF, CRIT, LUCK ทำให้การเล่นแต่ละรอบได้บิลด์ (Build) ตัวละครที่ไม่เหมือนกัน
+
+**5. Story Choices & Endings (ระบบทางเลือกและฉากจบ)**
+
+- มีเควสต์ทางเลือกในเซกเตอร์คู่ ผู้เล่นต้องเลือกชอยส์เพื่อเก็บ "คะแนนลับ (Hidden Scores)"
+- **ฉากจบ 5+1 แบบ:** อิงตามคะแนนสะสม หากคะแนนสายใดถึง 3 แต้ม จะปลดล็อกปุ่มตัวเลือกนั้นในเซกเตอร์ 13
+- **ฉากจบลับ:** หากเล่นแบบสะเปะสะปะจนคะแนนไม่ถึง 3 แต้มเลยสักสาย ระบบจะตัดเข้าฉากจบลับที่ 0 โดยอัตโนมัติ
+
+**6. Second Chance (ระบบวิญญาณ แบบเกม Limbo 555)**
+
+- เมื่อตายครั้งแรก ผู้เล่นจะไม่ Game Over ทันที แต่จะเข้าสู่มิติคู่ขนานเพื่อตอบคำถามแลกกับการฟื้นคืนชีพในเฟส 1 ของเซกเตอร์นั้นๆ (เสมือนมี 1 Continue)
+
+---
+
+## 2: Technical Architecture (โครงสร้างทางเทคนิค)
+
+โปรเจกต์นี้พยายามจะยึดหลัก **Separation of Concerns (SoC)** อย่างเคร่งครัด แยก Data, Logic, และ UI ออกจากกันชัดเจน แต่สุดท้ายก็แค่แยกส่วนทำงาน ยังไม่ได้ลงลึกไปถึงขั้นแยกย่อย Component
+
+- **`src/data/gameData.js` (Game Data):**
+- เก็บข้อมูล Static ทั้งหมด เช่น Array ศัตรู, อาร์เรย์เหตุการณ์, ออบเจกต์เนื้อเรื่องฉากจบ
+- _ประโยชน์:_ ทำให้ไฟล์โค้ดสะอาด แก้ไขคำผิดหรือง่ายต่อการเพิ่มศัตรู/ไอเทมใหม่ๆ โดยไม่ต้องยุ่งกับ Logic
+
+- **`src/hooks/useGameEngine.js` (State & Logic):**
+- เป็นศูนย์กลางสมองของเกม (Game Engine) ใช้ Custom Hooks รวบรวม State ทั้งหมด (player, enemy, logs, activePanel)
+- รวม Pure Function สำหรับคำนวณดาเมจ, จัดการเทิร์น, และตัวนับเวลา (Timers)
+- _ประโยชน์:_ ถอดตรรกะออกจากการเรนเดอร์ UI ทำให้ Component อ่านง่ายและสามารถนำ Engine นี้ไปใช้กับ UI รูปแบบอื่นได้ในอนาคต
+
+- **`src/components/ui/` (Reusable UI Components):**
+- เช่น `<StoryLog />` ที่จัดการเรื่อง Auto-scroll ลงล่างสุดอัตโนมัติเมื่อมีข้อความใหม่
+
+- **`src/pages/` (Views):**
+- หน้าจอหลัก (`StartScreen`, `GamePlay`, `EndingScreen`) ทำหน้าที่แค่รอรับ State จาก Hook แล้วนำมาแสดงผล (Data Binding)
+
+---
+
+## 3: Tools & Technologies (เครื่องมือที่ใช้พัฒนา)
+
+โปรเจกต์นี้ไม่พึ่งพา Library ที่หนักเกินความจำเป็น:
+
+**1. Vite (Build Tool)**
+
+- **หน้าที่:** เป็นตัวจัดการโปรเจกต์และ Bundler
+- **เหตุผลที่ใช้:** คอมไพล์โค้ด React ได้เร็วมากและเหมาะสำหรับการทำ Single Page Application
+
+**2. React (UI Library)**
+
+- **หน้าที่:** จัดการการเรนเดอร์หน้าจอ
+- **เหตุผลที่ใช้:** ใช้ประโยชน์จาก **React Hooks** (`useState` สำหรับเก็บค่าเลือด/ของ, `useEffect` สำหรับจัดการเวลา Delay และ Intro, `useRef` สำหรับอ้างอิง DOM ในการทำ Auto-scroll) ช่วยให้ State ของเกมซิงค์กับ UI อัตโนมัติโดยไม่ต้องสั่ง `document.getElementById`
+
+**3. React Router DOM (Routing)**
+
+- **หน้าที่:** จัดการเส้นทางหน้าเว็บ (URL)
+- **เหตุผลที่ใช้:** ทำให้เกมมีหลายหน้า (Start -> Play -> Ending) โดยที่ไม่ต้องโหลดหน้าเว็บใหม่เลย (Client-side routing) และใช้พารามิเตอร์ URL (เช่น `/ending/:id`) เพื่อดึงข้อมูลฉากจบแบบไดนามิก
+
+**4. Tailwind CSS v4 (Styling Engine)**
+
+- **หน้าที่:** จัดการดีไซน์ทั้งหมด
+- **เหตุผลที่ใช้:** ออกแบบ UI ได้อย่างรวดเร็วผ่าน Utility classes จัดโครงสร้าง Grid/Flexbox ได้ง่ายโดยไม่ต้องสลับไฟล์ CSS ไปมา
+
+**5. JavaScript (Core Logic)**
+
+- **หน้าที่:** หัวใจหลักของคณิตศาสตร์ในเกม
+- **เหตุผลที่ใช้:** ถึงจะใช้ React แต่ตรรกะทั้งหมด (การแรนด้อมไอเทม, การคำนวณดาเมจแบบมีคริติคอล, Array manipulation) เขียนด้วย JS
