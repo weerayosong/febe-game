@@ -2,10 +2,11 @@ import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useGameEngine } from "../hooks/useGameEngine";
 import StoryLog from "../components/ui/StoryLog";
-import * as GAME_DATA from "../data/gameData";
 
 export default function GamePlay() {
     const navigate = useNavigate();
+
+    // ดึงตัวแปรและฟังก์ชันออกมาให้ครบถ้วน (เพิ่ม setPlayer, setActivePanel, addLog กลับมา)
     const {
         player,
         setPlayer,
@@ -13,29 +14,20 @@ export default function GamePlay() {
         activePanel,
         setActivePanel,
         currentEnemy,
-        addLog, // เพิ่ม addLog ตรงนี้ครับ
-        addDialog,
+        currentPerks,
+        addLog,
         handleCombatAction,
         advancePhase,
         activeQuest,
-        consequences,
         setConsequences,
         endingScores,
         setEndingScores,
         checkEndOfSector,
-        proceedNextSector,
+        handleFinishConsequence,
+        isIntroPlaying,
+        visibleConsequences,
+        showConsequenceBtn,
     } = useGameEngine();
-
-    // รัน Intro บทสนทนาเมื่อโหลดหน้าเกมครั้งแรก
-    useEffect(() => {
-        if (logs.length === 0) {
-            let delay = 0;
-            GAME_DATA.introDialogue.forEach((line) => {
-                setTimeout(() => addDialog(line.speaker, line.text), delay);
-                delay += 2500;
-            });
-        }
-    }, [addDialog, logs.length]);
 
     // จัดการฉากจบลับที่ 0 (กรณีไม่ผ่านเงื่อนไขใดเลย)
     useEffect(() => {
@@ -228,12 +220,12 @@ export default function GamePlay() {
                             </p>
                         </div>
                         <div className="flex-1 w-full grid grid-cols-1 gap-2 overflow-y-auto pb-4 hide-scroll">
-                            {GAME_DATA.perks.slice(0, 4).map((perk, idx) => (
+                            {currentPerks.map((perk, idx) => (
                                 <button
                                     key={idx}
                                     onClick={() => {
+                                        // คืนชีพการปรับ State ด้วย Switch Case แทน perk.effect()
                                         let newPlayer = { ...player };
-
                                         switch (perk.name) {
                                             case "โมดูลปืนลูกซองพลาสมา":
                                                 newPlayer.attack += 15;
@@ -303,16 +295,13 @@ export default function GamePlay() {
                                                 newPlayer.o2 += 40;
                                                 newPlayer.luck -= 3;
                                                 break;
-                                            default:
-                                                break;
                                         }
-
                                         setPlayer(newPlayer);
                                         addLog(
                                             `> [ ติดตั้งจากคลังแสง: ${perk.name} ]`,
                                             "text-yellow-500 text-[10px] font-bold",
                                         );
-                                        setActivePanel(null);
+                                        setActivePanel(null); // ซ่อน Perk Panel สำเร็จแล้ว!
                                         checkEndOfSector();
                                     }}
                                     className="w-full bg-zinc-950 border border-zinc-800 p-3 rounded-lg text-left transition hover:border-yellow-600 shadow-md"
@@ -366,7 +355,7 @@ export default function GamePlay() {
                                             }));
                                         }
                                         setConsequences(choice.result);
-                                        setActivePanel("consequence");
+                                        setActivePanel("consequence"); // ไปหน้าถัดไปสำเร็จแล้ว!
                                     }}
                                     className="w-full bg-zinc-950 border border-zinc-800 hover:border-zinc-600 p-4 rounded-lg text-left transition"
                                 >
@@ -383,7 +372,7 @@ export default function GamePlay() {
                 {activePanel === "consequence" && (
                     <div className="absolute inset-0 bg-black z-40 flex flex-col p-6 overflow-hidden">
                         <div className="flex-1 flex flex-col justify-center gap-6 text-sm sm:text-base leading-relaxed overflow-y-auto hide-scroll pb-10">
-                            {consequences.map((text, idx) => (
+                            {visibleConsequences.map((text, idx) => (
                                 <p
                                     key={idx}
                                     className="text-zinc-400 font-bold fade-in-slow text-center italic"
@@ -392,26 +381,18 @@ export default function GamePlay() {
                                 </p>
                             ))}
                         </div>
-                        <button
-                            onClick={() => {
-                                setActivePanel(null);
-                                if (player.sector === 13) {
-                                    setPlayer((p) => ({
-                                        ...p,
-                                        phase: p.phase + 1,
-                                    }));
-                                } else {
-                                    proceedNextSector();
-                                }
-                            }}
-                            className="w-full bg-zinc-900 hover:bg-zinc-800 text-zinc-400 font-black py-4 rounded-lg transition tracking-widest uppercase text-xs border border-zinc-700"
-                        >
-                            [ ตั้งสติ แล้วลุยต่อ ]
-                        </button>
+                        {showConsequenceBtn && (
+                            <button
+                                onClick={handleFinishConsequence}
+                                className="w-full bg-zinc-900 hover:bg-zinc-800 text-zinc-400 font-black py-4 rounded-lg transition tracking-widest uppercase text-xs border border-zinc-700 fade-in"
+                            >
+                                [ ตั้งสติ แล้วลุยต่อ ]
+                            </button>
+                        )}
                     </div>
                 )}
 
-                {/* Final Panel (ประตูสู่ความจริง) */}
+                {/* Final Panel */}
                 {activePanel === "final" && (
                     <div className="absolute inset-0 bg-black z-30 flex flex-col p-6 overflow-hidden">
                         <h2 className="text-red-700 font-black text-xl mb-2 tracking-widest uppercase text-center mt-4">
@@ -482,71 +463,76 @@ export default function GamePlay() {
             </main>
 
             {/* Action Bar (Footer Controls) */}
-            {!["perk", "quest", "consequence", "final"].includes(
-                activePanel,
-            ) && (
-                <div className="p-4 bg-black border-t border-zinc-900 flex-none z-10 relative">
-                    {/* Combat Actions */}
-                    {activePanel === "enemy" ? (
-                        <div className="grid grid-cols-2 gap-3">
+            {!isIntroPlaying &&
+                !["perk", "quest", "consequence", "final", "limbo"].includes(
+                    activePanel,
+                ) && (
+                    <div className="p-4 bg-black border-t border-zinc-900 flex-none z-10 relative">
+                        {/* Combat Actions */}
+                        {activePanel === "enemy" ? (
+                            <div className="grid grid-cols-2 gap-3">
+                                <button
+                                    onClick={() => handleCombatAction("attack")}
+                                    className="bg-zinc-950 hover:bg-zinc-900 text-zinc-400 py-3 border border-zinc-800 rounded-lg transition flex flex-col items-center"
+                                >
+                                    <span className="text-base font-black tracking-wider text-red-500">
+                                        โจมตี
+                                    </span>
+                                </button>
+                                <button
+                                    onClick={() => handleCombatAction("heal")}
+                                    className="bg-zinc-950 hover:bg-zinc-900 text-zinc-400 py-3 border border-zinc-800 rounded-lg transition flex flex-col items-center"
+                                >
+                                    <span className="text-base font-black tracking-wider text-emerald-500">
+                                        ปฐมพยาบาล
+                                    </span>
+                                    <span className="text-[9px] mt-1">
+                                        -10 O₂ | +40 HP
+                                    </span>
+                                </button>
+                                <button
+                                    onClick={() =>
+                                        handleCombatAction("breathe")
+                                    }
+                                    className="bg-zinc-950 hover:bg-zinc-900 text-zinc-400 py-3 border border-zinc-800 rounded-lg transition flex flex-col items-center"
+                                >
+                                    <span className="text-base font-black tracking-wider text-blue-500">
+                                        กรองอากาศ
+                                    </span>
+                                    <span className="text-[9px] mt-1">
+                                        +25 O₂ | ข้ามเทิร์น
+                                    </span>
+                                </button>
+                                <button
+                                    onClick={() => handleCombatAction("flee")}
+                                    className="bg-zinc-950 hover:bg-zinc-900 text-zinc-400 py-3 border border-zinc-800 rounded-lg transition flex flex-col items-center"
+                                >
+                                    <span className="text-base font-black tracking-wider text-yellow-600">
+                                        หลบหนี
+                                    </span>
+                                    <span className="text-[9px] mt-1">
+                                        -3 O₂ | เสี่ยงตาย
+                                    </span>
+                                </button>
+                            </div>
+                        ) : (
+                            /* Explore Actions */
                             <button
-                                onClick={() => handleCombatAction("attack")}
-                                className="bg-zinc-950 hover:bg-zinc-900 text-zinc-400 py-3 border border-zinc-800 rounded-lg transition flex flex-col items-center"
+                                onClick={advancePhase}
+                                className="w-full bg-zinc-950 hover:bg-zinc-900 text-zinc-400 font-black py-4 rounded-lg transition tracking-widest text-sm border border-zinc-800 shadow-[0_0_10px_rgba(0,0,0,0.5)] flex justify-center items-center gap-3"
                             >
-                                <span className="text-base font-black tracking-wider text-red-500">
-                                    โจมตี
-                                </span>
+                                <span>{btnContent.text}</span>
+                                <span
+                                    className="text-[10px] text-zinc-500 bg-black px-2 py-1 rounded border border-zinc-800"
+                                    dangerouslySetInnerHTML={{
+                                        __html: btnContent.cost,
+                                    }}
+                                ></span>
                             </button>
-                            <button
-                                onClick={() => handleCombatAction("heal")}
-                                className="bg-zinc-950 hover:bg-zinc-900 text-zinc-400 py-3 border border-zinc-800 rounded-lg transition flex flex-col items-center"
-                            >
-                                <span className="text-base font-black tracking-wider text-emerald-500">
-                                    ปฐมพยาบาล
-                                </span>
-                                <span className="text-[9px] mt-1">
-                                    -10 O₂ | +40 HP
-                                </span>
-                            </button>
-                            <button
-                                onClick={() => handleCombatAction("breathe")}
-                                className="bg-zinc-950 hover:bg-zinc-900 text-zinc-400 py-3 border border-zinc-800 rounded-lg transition flex flex-col items-center"
-                            >
-                                <span className="text-base font-black tracking-wider text-blue-500">
-                                    กรองอากาศ
-                                </span>
-                                <span className="text-[9px] mt-1">
-                                    +25 O₂ | ข้ามเทิร์น
-                                </span>
-                            </button>
-                            <button
-                                onClick={() => handleCombatAction("flee")}
-                                className="bg-zinc-950 hover:bg-zinc-900 text-zinc-400 py-3 border border-zinc-800 rounded-lg transition flex flex-col items-center"
-                            >
-                                <span className="text-base font-black tracking-wider text-yellow-600">
-                                    หลบหนี
-                                </span>
-                                <span className="text-[9px] mt-1">
-                                    -3 O₂ | เสี่ยงตาย
-                                </span>
-                            </button>
-                        </div>
-                    ) : (
-                        /* Explore Actions */
-                        <button
-                            onClick={advancePhase}
-                            className="w-full bg-zinc-950 hover:bg-zinc-900 text-zinc-400 font-black py-4 rounded-lg transition tracking-widest text-sm border border-zinc-800 shadow-[0_0_10px_rgba(0,0,0,0.5)] flex justify-center items-center gap-3"
-                        >
-                            <span>{btnContent.text}</span>
-                            <span className="text-[10px] text-zinc-500 bg-black px-2 py-1 rounded border border-zinc-800">
-                                {btnContent.cost}
-                            </span>
-                        </button>
-                    )}
-                </div>
-            )}
+                        )}
+                    </div>
+                )}
 
-            {/* Footer ของเกมดั้งเดิม */}
             <footer className="bg-black border-t border-zinc-950 p-2 flex justify-between items-center text-[9px] text-zinc-600 font-mono flex-none z-20">
                 <p>U.S.S. SPACE CASTLE</p>
                 <div>

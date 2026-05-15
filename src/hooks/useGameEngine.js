@@ -1,11 +1,8 @@
 /* eslint-disable */
-import { useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useCallback, useEffect, useRef } from "react";
 import * as GAME_DATA from "../data/gameData";
 
 export function useGameEngine() {
-    const navigate = useNavigate();
-
     const [player, setPlayer] = useState({
         hp: 120,
         maxHp: 120,
@@ -22,7 +19,7 @@ export function useGameEngine() {
 
     const [logs, setLogs] = useState([]);
     const [currentEnemy, setCurrentEnemy] = useState(null);
-    const [activePanel, setActivePanel] = useState(null); // 'enemy', 'perk', 'quest', 'consequence', 'limbo'
+    const [activePanel, setActivePanel] = useState(null);
     const [activeQuest, setActiveQuest] = useState(null);
     const [consequences, setConsequences] = useState([]);
     const [endingScores, setEndingScores] = useState({
@@ -32,6 +29,14 @@ export function useGameEngine() {
         4: 0,
         5: 0,
     });
+
+    const [isLimbo, setIsLimbo] = useState(false);
+    const [currentPerks, setCurrentPerks] = useState([]);
+
+    const introStarted = useRef(false);
+    const [isIntroPlaying, setIsIntroPlaying] = useState(true);
+    const [visibleConsequences, setVisibleConsequences] = useState([]);
+    const [showConsequenceBtn, setShowConsequenceBtn] = useState(false);
 
     const addLog = useCallback((msg, style = "text-zinc-500") => {
         setLogs((prev) => [
@@ -59,6 +64,52 @@ export function useGameEngine() {
         },
         [addLog],
     );
+
+    useEffect(() => {
+        if (!introStarted.current && logs.length === 0) {
+            introStarted.current = true;
+            let delay = 0;
+            const totalLines = GAME_DATA.introDialogue.length;
+            GAME_DATA.introDialogue.forEach((line, index) => {
+                setTimeout(() => {
+                    addDialog(line.speaker, line.text);
+                    if (index === totalLines - 1) {
+                        setIsIntroPlaying(false);
+                    }
+                }, delay);
+                delay += 2500;
+            });
+        }
+    }, []);
+
+    useEffect(() => {
+        if (activePanel === "consequence" && consequences.length > 0) {
+            setVisibleConsequences([]);
+            setShowConsequenceBtn(false);
+
+            let timeouts = [];
+            let delay = 500;
+
+            consequences.forEach((textLine, index) => {
+                timeouts.push(
+                    setTimeout(() => {
+                        setVisibleConsequences((prev) => [...prev, textLine]);
+
+                        if (index === consequences.length - 1) {
+                            timeouts.push(
+                                setTimeout(() => {
+                                    setShowConsequenceBtn(true);
+                                }, 2000),
+                            );
+                        }
+                    }, delay),
+                );
+                delay += 2500;
+            });
+
+            return () => timeouts.forEach(clearTimeout);
+        }
+    }, [activePanel, consequences]);
 
     // --- ระบบ Combat ---
     const handleCombatAction = (type) => {
@@ -100,7 +151,7 @@ export function useGameEngine() {
                 );
                 handleEnemyTurn(newPlayer, currentEnemy);
             } else {
-                addLog("> ออกซิเจนไม่พอ!", "text-red-600 font-bold");
+                addLog("> 出 ออกซิเจนไม่พอ!", "text-red-600 font-bold");
             }
         } else if (type === "breathe") {
             newPlayer.o2 = Math.min(newPlayer.maxO2, newPlayer.o2 + 25);
@@ -181,6 +232,7 @@ export function useGameEngine() {
                 hp: finalPlayerState.maxHp,
                 o2: finalPlayerState.maxO2,
             });
+            setIsLimbo(true);
             setActivePanel("limbo");
             addLog(
                 `> [ สัญญาณชีพจรดับลง: ${reason} ]`,
@@ -200,11 +252,15 @@ export function useGameEngine() {
                 "text-red-800 font-black text-xl mt-4",
             );
             addDialog("Lieutenant", "ผู้กอง!! ได้ยินไหม!! ไม่นะ!! ...");
-            setTimeout(() => navigate("/ending/death"), 2000);
+            setTimeout(() => {
+                alert(
+                    `ภารกิจล้มเหลว\nคุณเสียชีวิตที่เซกเตอร์: ${finalPlayerState.sector}`,
+                );
+                window.location.replace("/");
+            }, 2000);
         }
     };
 
-    // --- ระบบเดินเกม (Phase) ---
     const advancePhase = () => {
         if (player.sector === 13) {
             if (player.phase === 1) {
@@ -258,6 +314,10 @@ export function useGameEngine() {
             setPlayer({ ...player, o2: newO2 });
             spawnEnemy();
         } else if (player.phase === 3) {
+            const shuffledPerks = [...GAME_DATA.perks]
+                .sort(() => 0.5 - Math.random())
+                .slice(0, 4);
+            setCurrentPerks(shuffledPerks);
             setActivePanel("perk");
         }
     };
@@ -297,6 +357,22 @@ export function useGameEngine() {
         );
     };
 
+    const handleFinishConsequence = () => {
+        setActivePanel(null);
+        if (isLimbo) {
+            setIsLimbo(false);
+            setPlayer((p) => ({ ...p, phase: 1 }));
+            addLog(
+                `> [ จิตวิญญาณกลับคืนสู่ร่าง... คุณยังต้องเผชิญหน้ากับเซกเตอร์ที่ ${player.sector} ต่อไป ]`,
+                "text-zinc-500 mt-4 text-xs tracking-widest italic",
+            );
+        } else if (player.sector === 13) {
+            setPlayer((p) => ({ ...p, phase: p.phase + 1 }));
+        } else {
+            proceedNextSector();
+        }
+    };
+
     const showFinalChoices = () => {
         setActivePanel("final");
     };
@@ -309,6 +385,7 @@ export function useGameEngine() {
         setActivePanel,
         currentEnemy,
         setCurrentEnemy,
+        currentPerks,
         addLog,
         addDialog,
         handleCombatAction,
@@ -321,5 +398,9 @@ export function useGameEngine() {
         setEndingScores,
         checkEndOfSector,
         proceedNextSector,
+        handleFinishConsequence,
+        isIntroPlaying,
+        visibleConsequences,
+        showConsequenceBtn,
     };
 }
